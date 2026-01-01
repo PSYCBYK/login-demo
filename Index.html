@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Login Demo</title>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+        
+        input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+        
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: 0.3s;
+        }
+        
+        button:hover {
+            background: #5a67d8;
+            transform: translateY(-2px);
+        }
+        
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #eee;
+        }
+        
+        .tab {
+            flex: 1;
+            text-align: center;
+            padding: 10px;
+            cursor: pointer;
+            font-weight: 500;
+            color: #666;
+            border-bottom: 3px solid transparent;
+        }
+        
+        .tab.active {
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+        }
+        
+        .message {
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 15px;
+            text-align: center;
+            display: none;
+        }
+        
+        .success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+        
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+        
+        .info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+            display: block;
+        }
+        
+        .user-list {
+            margin-top: 20px;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+        
+        .user-item {
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Login System Demo</h1>
+        
+        <div class="tabs">
+            <div class="tab active" onclick="showTab('login')">Login</div>
+            <div class="tab" onclick="showTab('signup')">Sign Up</div>
+            <div class="tab" onclick="showTab('users')">View Users</div>
+        </div>
+        
+        <!-- LOGIN TAB -->
+        <div id="loginTab">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="loginUsername" placeholder="Enter username">
+            </div>
+            
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="loginPassword" placeholder="Enter password">
+            </div>
+            
+            <button onclick="login()">Login</button>
+        </div>
+        
+        <!-- SIGNUP TAB -->
+        <div id="signupTab" style="display: none;">
+            <div class="form-group">
+                <label>Choose Username</label>
+                <input type="text" id="signupUsername" placeholder="Choose username">
+            </div>
+            
+            <div class="form-group">
+                <label>Create Password</label>
+                <input type="password" id="signupPassword" placeholder="Create password">
+            </div>
+            
+            <div class="form-group">
+                <label>Confirm Password</label>
+                <input type="password" id="signupConfirmPassword" placeholder="Confirm password">
+            </div>
+            
+            <button onclick="signup()">Create Account</button>
+        </div>
+        
+        <!-- USERS TAB -->
+        <div id="usersTab" style="display: none;">
+            <h3>Registered Users</h3>
+            <div id="usersList" class="user-list">
+                Loading users...
+            </div>
+            <button onclick="loadUsers()" style="margin-top: 15px;">Refresh List</button>
+        </div>
+        
+        <!-- MESSAGE AREA -->
+        <div id="messageArea"></div>
+        
+        <!-- DEBUG INFO -->
+        <div style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px; font-size: 13px; color: #666;">
+            <strong>Database Status:</strong>
+            <div id="status">Checking connection...</div>
+        </div>
+    </div>
+
+    <script>
+        // ====================
+        // DATABASE CONNECTION
+        // ====================
+        
+        // 🔴 REPLACE WITH YOUR SUPABASE CREDENTIALS
+        const SUPABASE_URL = 'https://yaqeeozyifxbygrvemsp.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlhcWVlb3p5aWZ4YnlncnZlbXNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjcyMDE2MDMsImV4cCI6MjA4Mjc3NzYwM30.LohBsyR-jeSvQg1pClHlpUPI51Js5-cwN9T1Qra1czQ';
+        
+        // Connect to Supabase
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        
+        // ====================
+        // HELPER FUNCTIONS
+        // ====================
+        
+        function showMessage(message, type = 'info') {
+            const messageArea = document.getElementById('messageArea');
+            messageArea.innerHTML = `<div class="${type}">${message}</div>`;
+            
+            // Auto-hide success messages after 3 seconds
+            if (type === 'success') {
+                setTimeout(() => {
+                    messageArea.innerHTML = '';
+                }, 3000);
+            }
+        }
+        
+        function showTab(tabName) {
+            // Update tabs
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // Show selected tab
+            document.getElementById('loginTab').style.display = 'none';
+            document.getElementById('signupTab').style.display = 'none';
+            document.getElementById('usersTab').style.display = 'none';
+            document.getElementById(tabName + 'Tab').style.display = 'block';
+            
+            // Clear messages
+            document.getElementById('messageArea').innerHTML = '';
+            
+            // Load users if on users tab
+            if (tabName === 'users') {
+                loadUsers();
+            }
+        }
+        
+        async function hashPassword(password) {
+            // Simple password hashing (for learning)
+            const encoder = new TextEncoder();
+            const data = encoder.encode(password);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        
+        // ====================
+        // DATABASE FUNCTIONS
+        // ====================
+        
+        async function testConnection() {
+            try {
+                const { data, error } = await supabase
+                    .from('users')
+                    .select('count', { count: 'exact', head: true });
+                
+                if (error) {
+                    document.getElementById('status').innerHTML = 
+                        `<span style="color: red">❌ Error: ${error.message}</span>`;
+                    
+                    // If RLS error, disable it
+                    if (error.message.includes('permission denied')) {
+                        showMessage('Note: Row Level Security might be enabled', 'info');
+                    }
+                } else {
+                    document.getElementById('status').innerHTML = 
+                        `<span style="color: green">✅ Connected to database!</span>`;
+                }
+            } catch (error) {
+                document.getElementById('status').innerHTML = 
+                    `<span style="color: red">❌ Connection failed: ${error.message}</span>`;
+            }
+        }
+        
+        async function signup() {
+            const username = document.getElementById('signupUsername').value.trim();
+            const password = document.getElementById('signupPassword').value;
+            const confirmPassword = document.getElementById('signupConfirmPassword').value;
+            
+            // Validation
+            if (!username || !password) {
+                showMessage('Please fill all fields', 'error');
+                return;
+            }
+            
+            if (password !== confirmPassword) {
+                showMessage('Passwords do not match', 'error');
+                return;
+            }
+            
+            if (password.length < 6) {
+                showMessage('Password must be at least 6 characters', 'error');
+                return;
+            }
+            
+            try {
+                showMessage('Creating account...', 'info');
+                
+                // Hash the password
+                const passwordHash = await hashPassword(password);
+                
+                // Save to database
+                const { data, error } = await supabase
+                    .from('users')
+                    .insert([{
+                        username: username,
+                        password_hash: passwordHash
+                    }])
+                    .select();
+                
+                if (error) {
+                    if (error.code === '23505') {
+                        showMessage('Username already taken. Try another.', 'error');
+                    } else {
+                        showMessage(`Error: ${error.message}`, 'error');
+                    }
+                } else {
+                    showMessage(`✅ Account created successfully! You can now login.`, 'success');
+                    
+                    // Clear form
+                    document.getElementById('signupUsername').value = '';
+                    document.getElementById('signupPassword').value = '';
+                    document.getElementById('signupConfirmPassword').value = '';
+                    
+                    // Switch to login tab
+                    setTimeout(() => {
+                        showTab('login');
+                    }, 1500);
+                }
+                
+            } catch (error) {
+                showMessage(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function login() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            
+            if (!username || !password) {
+                showMessage('Please enter username and password', 'error');
+                return;
+            }
+            
+            try {
+                showMessage('Logging in...', 'info');
+                
+                // Hash the password to compare
+                const passwordHash = await hashPassword(password);
+                
+                // Check database
+                const { data: users, error } = await supabase
+                    .from('users')
+                    .select('*')
+                    .eq('username', username)
+                    .eq('password_hash', passwordHash);
+                
+                if (error) {
+                    showMessage(`Database error: ${error.message}`, 'error');
+                } else if (!users || users.length === 0) {
+                    showMessage('Invalid username or password', 'error');
+                } else {
+                    const user = users[0];
+                    showMessage(`✅ Login successful! Welcome ${username}`, 'success');
+                    
+                    // Clear form
+                    document.getElementById('loginUsername').value = '';
+                    document.getElementById('loginPassword').value = '';
+                    
+                    // Show user info
+                    setTimeout(() => {
+                        showMessage(`User ID: ${user.id.substring(0, 8)}... | Created: ${new Date(user.created_at).toLocaleDateString()}`, 'info');
+                    }, 1000);
+                }
+                
+            } catch (error) {
+                showMessage(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        async function loadUsers() {
+            try {
+                document.getElementById('usersList').innerHTML = 'Loading...';
+                
+                const { data: users, error } = await supabase
+                    .from('users')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+                
+                if (error) {
+                    document.getElementById('usersList').innerHTML = `Error: ${error.message}`;
+                    return;
+                }
+                
+                if (!users || users.length === 0) {
+                    document.getElementById('usersList').innerHTML = 'No users found.';
+                    return;
+                }
+                
+                let html = '';
+                users.forEach((user, index) => {
+                    const date = new Date(user.created_at).toLocaleDateString();
+                    html += `
+                        <div class="user-item">
+                            <strong>${index + 1}. ${user.username}</strong><br>
+                            <small>ID: ${user.id.substring(0, 8)}... | Created: ${date}</small>
+                        </div>
+                    `;
+                });
+                
+                document.getElementById('usersList').innerHTML = html;
+                
+            } catch (error) {
+                document.getElementById('usersList').innerHTML = `Error: ${error.message}`;
+            }
+        }
+        
+        // ====================
+        // INITIALIZATION
+        // ====================
+        
+        // Test connection when page loads
+        window.onload = function() {
+            testConnection();
+            // Pre-fill with test data for easy testing
+            document.getElementById('loginUsername').value = 'testuser';
+            document.getElementById('loginPassword').value = 'password123';
+            document.getElementById('signupUsername').value = 'newuser';
+            document.getElementById('signupPassword').value = 'password123';
+            document.getElementById('signupConfirmPassword').value = 'password123';
+        };
+    </script>
+</body>
+  </html>
